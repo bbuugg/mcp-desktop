@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MCP Desktop Client</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="marked.min.js"></script>
+  </head>
+  <body>
+    <div class="container">
+      <!-- 自定义标题栏 -->
+      <div class="titlebar">
+        <div class="titlebar-title">MCP Desktop</div>
+        <div class="titlebar-controls">
+          <button class="titlebar-button minimize" id="minimizeBtn">
+            <svg width="12" height="12" viewBox="0 0 12 12">
+              <path d="M2 6 L10 6" stroke="currentColor" stroke-width="1.5" />
+            </svg>
+          </button>
+          <button class="titlebar-button maximize" id="maximizeBtn">
+            <svg width="12" height="12" viewBox="0 0 12 12">
+              <rect
+                x="2"
+                y="2"
+                width="8"
+                height="8"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+              />
+            </svg>
+          </button>
+          <button class="titlebar-button close" id="closeBtn">
+            <svg width="12" height="12" viewBox="0 0 12 12">
+              <path
+                d="M2 2 L10 10 M10 2 L2 10"
+                stroke="currentColor"
+                stroke-width="1.5"
+              />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="header">
+        <h1>MCP Assistant</h1>
+        <div class="controls">
+          <button id="settingsBtn" class="settings-btn" title="设置">
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M12 1v6m0 6v6m11-7h-6m-6 0H1"></path>
+            </svg>
+          </button>
+          <div class="switch-container">
+            <label class="switch">
+              <input type="checkbox" id="autoExecuteSwitch" checked />
+              <span class="slider"></span>
+            </label>
+            <span class="switch-label">自动执行工具</span>
+          </div>
+          <select id="providerSelect">
+            <option value="doubao">豆包</option>
+            <option value="anthropic">Anthropic</option>
+            <option value="ollama">Ollama</option>
+          </select>
+          <div class="tools-selector">
+            <div class="tools-dropdown">
+              <button
+                type="button"
+                id="toolsDropdownBtn"
+                class="tools-dropdown-btn"
+              >
+                <span id="toolsDropdownText">选择可用工具</span>
+                <span class="dropdown-arrow">▼</span>
+              </button>
+              <div id="toolsDropdownContent" class="tools-dropdown-content">
+                <div class="tools-actions">
+                  <button
+                    type="button"
+                    id="selectAllToolsBtn"
+                    class="tools-action-btn"
+                  >
+                    全选
+                  </button>
+                  <button
+                    type="button"
+                    id="clearAllToolsBtn"
+                    class="tools-action-btn"
+                  >
+                    清空
+                  </button>
+                  <button
+                    type="button"
+                    id="refreshToolsBtn"
+                    class="tools-action-btn"
+                  >
+                    刷新
+                  </button>
+                </div>
+                <div id="toolsListContent" class="tools-list-content">
+                  <!-- 工具列表将动态生成 -->
+                </div>
+              </div>
+            </div>
+            <div id="selectedToolsDisplay" class="selected-tools-display">
+              <!-- 选中的工具将显示在这里 -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 对话界面 -->
+      <div class="chat-container">
+        <div id="chatMessages" class="chat-messages">
+          <div class="message assistant">
+            <div class="message-avatar">🤖</div>
+            <div class="message-content">
+              👋
+              你好！我是AI助手。你可以选择MCP工具来增强我的能力，或者直接与我对话。
+            </div>
+          </div>
+        </div>
+
+        <div class="chat-input-container">
+          <div class="input-wrapper">
+            <textarea
+              id="messageInput"
+              placeholder="输入消息..."
+              rows="1"
+            ></textarea>
+            <button id="sendBtn" class="send-btn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M22 2L11 13"></path>
+                <path d="M22 2L15 22L11 13L2 9L22 2Z"></path>
+              </svg>
+            </button>
+            <button id="stopBtn" class="stop-btn" style="display: none;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                <rect x="6" y="6" width="12" height="12" rx="2"></rect>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 提示容器 -->
+    <div id="toastContainer" class="toast-container"></div>
+
+    <!-- 设置弹窗 -->
+    <div id="settingsModal" class="modal">
+      <div class="modal-content settings-modal">
+        <div class="modal-header">
+          <h3>⚙️ 设置</h3>
+          <button
+            class="close-btn"
+            onclick="document.getElementById('settingsModal').classList.remove('show')"
+          >
+            ×
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="settings-tabs">
+            <button class="tab-btn active" data-tab="servers">
+              MCP 服务器
+            </button>
+            <button class="tab-btn" data-tab="models">模型配置</button>
+          </div>
+
+          <!-- MCP 服务器配置 -->
+          <div id="serversTab" class="tab-content active">
+            <div class="section">
+              <h4>添加 MCP 服务器</h4>
+              <div class="server-form">
+                <input type="text" id="serverName" placeholder="服务器名称" />
+                <select id="serverType">
+                  <option value="http">HTTP</option>
+                  <option value="script">脚本</option>
+                </select>
+                <input
+                  type="text"
+                  id="serverUrl"
+                  placeholder="URL 或脚本路径"
+                />
+                <button id="addServerBtn">添加</button>
+              </div>
+            </div>
+
+            <div class="section">
+              <h4>已配置的服务器</h4>
+              <div id="serversList" class="servers-list">
+                <!-- 服务器列表将动态生成 -->
+              </div>
+            </div>
+          </div>
+
+          <!-- 模型配置 -->
+          <div id="modelsTab" class="tab-content">
+            <div class="section">
+              <h4>Anthropic 配置</h4>
+              <input type="password" id="anthropicKey" placeholder="API Key" />
+              <input
+                type="text"
+                id="anthropicModel"
+                placeholder="模型名称 (默认: claude-3-sonnet-20240229)"
+              />
+            </div>
+
+            <div class="section">
+              <h4>Ollama 配置</h4>
+              <input
+                type="text"
+                id="ollamaUrl"
+                placeholder="服务器地址 (默认: http://localhost:11434)"
+              />
+              <input
+                type="text"
+                id="ollamaModel"
+                placeholder="模型名称 (默认: qwen2.5:3b)"
+              />
+            </div>
+
+            <div class="section">
+              <h4>豆包配置</h4>
+              <input type="password" id="doubaoKey" placeholder="API Key" />
+              <input type="text" id="doubaoUrl" placeholder="服务器地址" />
+              <input type="text" id="doubaoModel" placeholder="模型名称" />
+            </div>
+
+            <div class="section">
+              <button id="saveModelsBtn" class="btn btn-primary">
+                保存配置
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 工具确认弹窗 -->
+    <div id="toolConfirmModal" class="modal">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h3>🔧 工具调用确认</h3>
+        </div>
+        <div class="modal-body">
+          <p>模型想要调用以下工具：</p>
+          <div id="toolCallsList"></div>
+        </div>
+        <div class="modal-footer">
+          <button id="cancelToolsBtn" class="btn btn-secondary">取消</button>
+          <button id="executeToolsBtn" class="btn btn-primary">执行</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="renderer.js"></script>
+  </body>
+</html>
+<div class="tools-section">
+  <div class="tools-header">
+    <h3>可用工具</h3>
+    <button id="toolsRefreshBtn" class="refresh-btn" title="刷新工具列表">
+      🔄
+    </button>
+  </div>
+  <div id="toolsList" class="tools-list">
+    <div class="no-tools">加载中...</div>
+  </div>
+</div>
+
+<!-- 编辑服务器模态框 -->
+<div id="editServerModal" class="modal">
+  <div class="modal-content">
+    <h3>编辑服务器</h3>
+    <form>
+      <input type="hidden" id="editServerId" />
+      <input
+        type="text"
+        id="editServerName"
+        placeholder="服务器名称"
+        required
+      />
+      <select id="editServerType">
+        <option value="http">HTTP</option>
+        <option value="script">脚本</option>
+      </select>
+      <input
+        type="text"
+        id="editServerUrl"
+        placeholder="URL 或脚本路径"
+        required
+      />
+      <input type="number" id="editServerPort" placeholder="端口 (可选)" />
+      <label> <input type="checkbox" id="editServerEnabled" /> 启用 </label>
+      <label>
+        <input type="checkbox" id="editServerAutoStart" /> 自动启动
+      </label>
+      <div class="modal-buttons">
+        <button type="button" id="saveServerEditBtn">保存</button>
+        <button type="button" id="cancelServerEditBtn">取消</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 服务器工具查询模态框 -->
+<div id="serverToolsModal" class="modal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h3>服务器工具列表</h3>
+      <button
+        class="close-btn"
+        onclick="document.getElementById('serverToolsModal').classList.remove('show')"
+      >
+        &times;
+      </button>
+    </div>
+    <div class="modal-body">
+      <h4 id="serverToolsName"></h4>
+      <div id="serverToolsList" class="tools-list">
+        <!-- 工具列表将在这里动态生成 -->
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button
+        type="button"
+        onclick="document.getElementById('serverToolsModal').classList.remove('show')"
+      >
+        关闭
+      </button>
+    </div>
+  </div>
+</div>
